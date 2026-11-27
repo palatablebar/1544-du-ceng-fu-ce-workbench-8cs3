@@ -16,6 +16,7 @@ AI/ML · 传统ML · 中型
 | M6 | 槽液变化 | 差异定位和外推审查 | `src/platebath/solution_mix/service.py` | `tests/test_solution_mix.py` |
 | M7 | 台面复测 | 硬规则与额度分配 | `src/platebath/retest_bench/service.py` | `tests/test_retest_bench.py` |
 | M8 | 镀层签认 | 单据及额度证据 | `src/platebath/coating_disposition/service.py` | `tests/test_coating_disposition.py` |
+| M9 | 留架交接 | 截尾时长模型与逐件去留 | `src/platebath/holdover_handoff/service.py` | `tests/test_holdover_handoff.py` |
 
 ## 深度登记
 
@@ -30,3 +31,7 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/platebath/gauge_bands/service.py` | `tests/test_gauge_bands.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 留架时长标签泄漏 | 仅拟合窗进训练，回放/当班实绩被排除；未出结果单右截尾到最后留架日 | `src/platebath/holdover_handoff/service.py` | `tests/test_holdover_handoff.py::test_replay_and_live_never_enter_duration_training` |
+| TRAP-62 | 久等挂具越过 KM 风险集 | 经验曲线耗尽后回退 AFT 尾部条件概率，不把机会误判为零 | `src/platebath/holdover_handoff/service.py` | `tests/test_holdover_handoff.py::test_unknown_cohort_goes_to_review` |
+| TRAP-63 | 重跑单重复占架位 | 原单标“已让位”，重跑单沿用同一架位只计一次 | `src/platebath/holdover_handoff/service.py` | `tests/test_holdover_handoff.py::test_retest_does_not_double_occupy` |
+| TRAP-64 | 半数留架目标与架位冲突 | 件数目标按可估计候选取上整，名单内概率过半数；架位不足只标注不阻断 | `src/platebath/holdover_handoff/service.py` | `tests/test_holdover_handoff.py::test_half_target_prefers_long_waiting_at_equal_slots` |

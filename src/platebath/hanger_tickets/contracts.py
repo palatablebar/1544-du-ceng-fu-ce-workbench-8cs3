@@ -32,10 +32,12 @@ class PlatebathRecord:
     area_dm: float | None
     filter_days: float | None
     bath_c: float | None
+    testing_started: bool = False
+    retest_of: str | None = None
 
     def signature(self):
         return (self.key, self.cohort, self.day, self.revision, self.result_day, self.outcome, self.observed,
-                *(getattr(self, key) for key in FIELDS))
+                *(getattr(self, key) for key in FIELDS), self.testing_started, self.retest_of)
 
 
 @dataclass(frozen=True, slots=True)

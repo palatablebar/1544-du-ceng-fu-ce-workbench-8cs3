@@ -10,6 +10,8 @@ from .gauge_bands import service as calibration_service
 from .solution_mix import service as monitor_service
 from .retest_bench import service as dispatch_service
 from .coating_disposition import service as audit_service
+from .holdover_handoff import service as handoff_service
+from .holdover_handoff.survival import fit_duration_model
 from .bath_lots import contracts as window_contract
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'hanger_tickets_sample.json'
@@ -20,7 +22,8 @@ MODULES = (('hanger_tickets', '挂具批录入'),
  ('gauge_bands', '测厚核验'),
  ('solution_mix', '槽液变化'),
  ('retest_bench', '台面复测'),
- ('coating_disposition', '镀层签认'))
+ ('coating_disposition', '镀层签认'),
+ ('holdover_handoff', '留架交接'))
 DISPLAY = {'title': '镀层复测工作台',
  'object_name': '挂具批',
  'unit': 'μm',
@@ -111,8 +114,19 @@ class ShiftDossier:
     def seal(self, plan, mode):
         return audit_service.close_batch(self.raw_forms,self.accepted,self.history,plan,self.feature_stamp.fingerprint,self.forecaster.name,mode)
 
+    def handoff(self, rack_capacity):
+        # 留架时长模型独立训练：仅拟合窗单据，回放与当班实绩一律不进训练。
+        fills = handoff_service.frozen_fills(self.history.train)
+        observations, _ = handoff_service.build_duration_observations(
+            self.accepted.entries, self.calendar, fills)
+        duration_model = fit_duration_model(observations, self.feature_stamp.fingerprint)
+        testing_keys = {job.key for job in self.history.live if job.testing_started}
+        return handoff_service.plan_handoff(
+            self.accepted.entries, self.history.live, testing_keys,
+            duration_model, self.calendar, fills, rack_capacity, self.calendar.as_of)
 
-def execute(documents, capacity=12, mode='balanced', *, as_of=96):
+
+def execute(documents, capacity=12, mode='balanced', *, as_of=96, rack_capacity=30):
     if type(as_of) is not int or as_of not in range(91,3651):
         raise ValueError('截至工日超出当前排班表')
     if not isinstance(documents,(tuple,list)) or not 1<=len(documents)<=2500:
@@ -122,6 +136,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     evaluated, checked_live, drift = dossier.verification(estimates,fitted_calibration)
     allocation = dispatch_service.plan_jobs(checked_live,drift.domain,capacity,mode)
     closed = dossier.seal(allocation,mode)
+    handoff = dossier.handoff(rack_capacity)
     intake,windows,state,features,kernel = dossier.accepted,dossier.history,dossier.feature_stamp,dossier.prepared,dossier.forecaster
     scored = estimates['live']
     performance = calibration_service.performance(evaluated)
@@ -169,10 +184,29 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         row['joint_experiments'] = feature_service.render_joint_experiments(current,state,estimate)
     details[7]['records'].extend(audit_service.site_checklist(row_list))
     details[7]['records'].extend(audit_service.intervention_summary(row_list))
+    handoff_rows = [decision.evidence() for decision in
+                    sorted(handoff.all_decisions(), key=lambda d: (d.disposition, -d.waited_days, d.key))]
+    handoff_summary = (f'架位 {handoff.occupied + sum(d.slots for d in handoff.held)}/{handoff.rack_capacity} · '
+                       f'留架 {len(handoff.held)} 件，其中预计下一工日出结果 {handoff.next_day_expected} 件 · '
+                       f'暂停 {len(handoff.paused)} · 转外检 {len(handoff.external)} · 待核 {len(handoff.review)}')
+    details.append(stage_at(8, handoff_summary,
+                            handoff_service.handoff_evidence(handoff) + handoff_rows, ()))
     overview_report = {'capacity' : capacity, 'mode': mode, 'as_of': as_of, 'sample_hash': closed.batch_hash,
               'policy_hash': closed.policy_hash, 'feature_stamp': state.fingerprint,
               'model': kernel.name, 'run_id': closed.stamp, 'object_name': DISPLAY['object_name'],
               'unit': DISPLAY['unit'], 'sections': details, 'flow_counts': list(states.items()),
+              'handoff_stamp': handoff.stamp,
+              'handoff': {'rack_capacity': handoff.rack_capacity,
+                          'occupied_testing': handoff.occupied,
+                          'held': len(handoff.held),
+                          'paused': len(handoff.paused),
+                          'external': len(handoff.external),
+                          'review': len(handoff.review),
+                          'replaced': len(handoff.replaced),
+                          'target_held': handoff.target_held,
+                          'next_day_expected': handoff.next_day_expected,
+                          'half_target_met': handoff.half_target_met,
+                          'rows': handoff_rows},
               'measures': {'amps': ('槽电流', 'A'),
  'time_sec': ('浸镀历时', 's'),
  'ph_tenth': ('实测酸碱度', '0.1pH'),
@@ -182,6 +216,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     return overview_report
 
 
-def preview(capacity=12, mode='balanced'):
+def preview(capacity=12, mode='balanced', *, rack_capacity=30):
     fixture = open_fixture()
-    return execute(fixture['records'], capacity, mode, as_of=fixture['as_of'])
+    return execute(fixture['records'], capacity, mode, as_of=fixture['as_of'],
+                   rack_capacity=rack_capacity)

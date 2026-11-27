@@ -6,13 +6,15 @@
 |---|---|
 | `sample_data/hanger_tickets_sample.json` | 同时提供拟合、校准、回放和当班的样例 |
 | `GET /api/platebath/overview` | 默认额度和样例处置 |
-| `POST /api/platebath/run` | 用 `capacity` 和 `strategy` 调整派单，也可同时提供 `records` 与 `as_of` |
+| `POST /api/platebath/run` | 用 `capacity` 和 `strategy` 调整派单，用 `rack_capacity` 调整留架架位，也可同时提供 `records` 与 `as_of` |
 | `GET /api/platebath/stages/<环节>` | 样例的分环节核对，可传相同额度、策略 |
 
-导入 JSON 对象时 `records` 为 1–2500 条单据，`as_of` 为整数工日；默认第 96 日。额度接受 1–60，策略接受 `balanced` 或 `focus`。入站异常保留于第一环节。整批缺少成熟窗口时响应 422 并给出原因。
+导入 JSON 对象时 `records` 为 1–2500 条单据，`as_of` 为整数工日；默认第 96 日。额度接受 1–60，策略接受 `balanced` 或 `focus`，留架架位 `rack_capacity` 接受 1–240（默认 30）。入站异常保留于第一环节。整批缺少成熟窗口时响应 422 并给出原因。
 
 ```sh
-docker compose exec -T app python -m platebath.entry evaluate --input sample_data/hanger_tickets_sample.json --capacity 9
+docker compose exec -T app python -m platebath.entry evaluate --input sample_data/hanger_tickets_sample.json --capacity 9 --rack-capacity 24
 ```
+
+留架交接在第 9 环节 `holdover_handoff`：逐件给出留架、留架-已开测、暂停、转外检、待核、已让位六种去向，并附已等工日、预计全程工日、下一工日出结果概率和估计依据。重跑单（`retest_of`）沿用原架位，不重复占位。
 
 在网页筛选单号、作业区或原因，点击结果中的单号查看完整字段与处置证据。下载 JSON 可检视结果、对照原始资料摘要和模型特征版本。

@@ -49,3 +49,29 @@ def test_numeric_lower_bound_is_inclusive():
     assert number('4','quantity',4,10,integral=True) == 4
     with pytest.raises(ValueError, match='WHOLE_REQUIRED'):
         number('4.1','quantity',4,10,integral=True)
+
+
+def test_open_censor_marker_is_accepted_without_result(observation):
+    open_ticket = {**observation, 'key': 'OPEN-1', 'result_day': None,
+                   'outcome': None, 'observed': False}
+    row = read_assay(open_ticket)
+    assert row.observed is False and row.result_day is None
+
+
+def test_censor_marker_rejects_paired_outcome(observation):
+    with pytest.raises(ValueError, match='CENSOR_REQUIRES_OPEN_RESULT'):
+        read_assay({**observation, 'observed': False})
+
+
+def test_testing_started_must_be_boolean(observation):
+    with pytest.raises(ValueError, match='FLAG_REQUIRED'):
+        read_assay({**observation, 'testing_started': 'yes'})
+    row = read_assay({**observation, 'testing_started': True,
+                      'result_day': None, 'outcome': None})
+    assert row.testing_started is True
+
+
+def test_retest_of_is_normalized_and_optional(observation):
+    assert read_assay(observation).retest_of is None
+    row = read_assay({**observation, 'key': 'RUN-2', 'retest_of': '　RUN-1　'})
+    assert row.retest_of == 'RUN-1'

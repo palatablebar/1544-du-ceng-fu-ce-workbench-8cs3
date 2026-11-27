@@ -7,9 +7,11 @@ ROUTE = '/api/platebath'
 
 def test_preset_workbench_has_real_business_rows():
     output = app.test_client().get(ROUTE+'/overview').get_json()
-    assert len(output['metrics']) == 5 and len(output['sections']) == 8
+    assert len(output['metrics']) == 5 and len(output['sections']) == 9
     assert len(output['rows']) >= 10
     assert output['model'] == 'CART 槽位厚差回归'
+    assert output['sections'][8]['key'] == 'holdover_handoff'
+    assert {'留架', '暂停', '待核'} & {row['去向'] for row in output['handoff']['rows']}
 
 
 def test_scenario_reallocates_business_capacity():
@@ -59,3 +61,21 @@ def test_changed_profile_fetches_matching_stage():
 def test_capacity_type_check(capacity):
     response = app.test_client().post(ROUTE+'/run',json={'capacity':capacity})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize('rack_capacity',[0,241,True,'12',12.5])
+def test_rack_capacity_type_check(rack_capacity):
+    response = app.test_client().post(ROUTE+'/run',json={'rack_capacity':rack_capacity})
+    assert response.status_code == 422
+
+
+def test_handoff_stage_and_rack_capacity_take_effect():
+    client = app.test_client()
+    tight = client.post(ROUTE+'/run',json={'rack_capacity':8}).get_json()
+    loose = client.post(ROUTE+'/run',json={'rack_capacity':30}).get_json()
+    assert tight['handoff']['rack_capacity'] == 8
+    assert loose['handoff']['rack_capacity'] == 30
+    assert tight['handoff']['held'] <= loose['handoff']['held']
+    stage = client.get(ROUTE+'/stages/holdover_handoff').get_json()
+    assert stage['key'] == 'holdover_handoff'
+    assert any(row.get('去向') for row in stage['records'])

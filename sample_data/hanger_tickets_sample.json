@@ -2623,7 +2623,8 @@
       "ph_tenth": 39,
       "area_dm": 111,
       "filter_days": 11,
-      "bath_c": 46
+      "bath_c": 46,
+      "testing_started": true
     },
     {
       "key": "PL-1265",
@@ -2879,7 +2880,56 @@
       "ph_tenth": 60,
       "area_dm": 110,
       "filter_days": 27,
-      "bath_c": 59
+      "bath_c": 59,
+      "retest_of": "PL-1256"
+    },
+    {
+      "key": "PL-CENSOR-1",
+      "cohort": "吊镀线",
+      "day": 36,
+      "received": 37,
+      "revision": 1,
+      "result_day": null,
+      "outcome": null,
+      "observed": false,
+      "amps": 172,
+      "time_sec": 300,
+      "ph_tenth": 47,
+      "area_dm": 96,
+      "filter_days": 15,
+      "bath_c": 44
+    },
+    {
+      "key": "PL-CENSOR-2",
+      "cohort": "滚镀线",
+      "day": 37,
+      "received": 38,
+      "revision": 1,
+      "result_day": null,
+      "outcome": null,
+      "observed": false,
+      "amps": 140,
+      "time_sec": 260,
+      "ph_tenth": 50,
+      "area_dm": 80,
+      "filter_days": 11,
+      "bath_c": 46
+    },
+    {
+      "key": "PL-CENSOR-3",
+      "cohort": "补镀线",
+      "day": 38,
+      "received": 38,
+      "revision": 1,
+      "result_day": null,
+      "outcome": null,
+      "observed": false,
+      "amps": 165,
+      "time_sec": 320,
+      "ph_tenth": 44,
+      "area_dm": 105,
+      "filter_days": 20,
+      "bath_c": 42
     }
   ]
 }

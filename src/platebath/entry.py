@@ -1,5 +1,4 @@
 import argparse
-from functools import cache
 from json import dumps
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,22 +14,25 @@ app.config['MAX_CONTENT_LENGTH']=1500000
 app.json.sort_keys=False
 
 
-def limits(capacity=12,strategy='balanced'):
+def limits(capacity=12,strategy='balanced',rack_capacity=30):
     if type(capacity)!=int or capacity not in range(1,61) or strategy not in ('balanced','focus'):
         raise ValueError('请检查额度和派单选项')
-    return SimpleNamespace(capacity=capacity,strategy=strategy)
+    if type(rack_capacity) is not int or not 1 <= rack_capacity <= 240:
+        raise ValueError('留架架位总额须在 1 至 240 之间')
+    return SimpleNamespace(capacity=capacity,strategy=strategy,rack_capacity=rack_capacity)
 
 
 def public_plan(payload):
     if not isinstance(payload,dict):
         raise ValueError('须为 JSON 对象')
-    legal={'records','as_of','capacity','strategy'} if 'records' in payload else {'capacity','strategy'}
+    legal={'records','as_of','capacity','strategy','rack_capacity'} if 'records' in payload else {'capacity','strategy','rack_capacity'}
     if payload.keys()-legal:
         raise ValueError('单据字段未登记')
-    options=limits(payload.get('capacity',12),payload.get('strategy','balanced'))
+    options=limits(payload.get('capacity',12),payload.get('strategy','balanced'),payload.get('rack_capacity',30))
     if 'records' not in payload:
-        return preview(options.capacity,options.strategy)
-    return execute(payload['records'],options.capacity,options.strategy,as_of=payload.get('as_of',96))
+        return preview(options.capacity,options.strategy,rack_capacity=options.rack_capacity)
+    return execute(payload['records'],options.capacity,options.strategy,
+                   as_of=payload.get('as_of',96),rack_capacity=options.rack_capacity)
 
 
 class WorkbenchView(MethodView):
@@ -78,7 +80,8 @@ app.add_url_rule('/api/platebath/run',view_func=handler,methods=['POST'])
 
 
 def cli_evaluate(options):
-    request_data={'capacity':options.capacity,'strategy':options.strategy}
+    request_data={'capacity':options.capacity,'strategy':options.strategy,
+                  'rack_capacity':options.rack_capacity}
     if options.input:
         request_data.update(open_fixture(options.input))
     return dumps(public_plan(request_data),ensure_ascii=False,indent=2,allow_nan=False)+'\n'
@@ -90,6 +93,7 @@ def main():
     parser.add_argument('--port',type=int,default=8000)
     parser.add_argument('--capacity',type=int,default=12)
     parser.add_argument('--strategy',default='balanced')
+    parser.add_argument('--rack-capacity',type=int,default=30,dest='rack_capacity')
     parser.add_argument('--input',type=Path)
     parser.add_argument('--output',type=Path)
     options=parser.parse_args()

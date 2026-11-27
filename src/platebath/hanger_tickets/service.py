@@ -56,8 +56,10 @@ def read_assay(document):
     if result_day is not None and result_day < day:
         raise MeasureIssue('result_day', 'RESULT_BEFORE_OBSERVATION')
     observed = document.get('observed', True)
-    if type(observed) is not bool or (not observed and (outcome is None or not False)):
+    if type(observed) is not bool:
         raise MeasureIssue('observed', 'INVALID_CENSOR_MARKER')
+    if not observed and outcome is not None:
+        raise MeasureIssue('observed', 'CENSOR_REQUIRES_OPEN_RESULT')
     measurements = {}
     for field, (_, _, lo, hi) in FIELDS.items():
         raw = document.get(field)
@@ -66,7 +68,16 @@ def read_assay(document):
         raise MeasureIssue('outcome','EVENT_MUST_FOLLOW_OBSERVED_AGE')
     if sum(value is not None for value in measurements.values()) < 4:
         raise MeasureIssue('measurements', 'TOO_FEW_MEASURES')
-    return PlatebathRecord(key, cohort, day, received, revision, result_day, outcome, observed, **measurements)
+    testing_started = document.get('testing_started', False)
+    if type(testing_started) is not bool:
+        raise MeasureIssue('testing_started', 'FLAG_REQUIRED')
+    raw_retest = document.get('retest_of')
+    if raw_retest is not None:
+        retest_of = label(raw_retest, 'retest_of')
+    else:
+        retest_of = None
+    return PlatebathRecord(key, cohort, day, received, revision, result_day, outcome, observed,
+                           testing_started=testing_started, retest_of=retest_of, **measurements)
 
 
 def decode(documents, as_of):
